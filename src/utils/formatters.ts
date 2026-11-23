@@ -104,56 +104,43 @@ export function formatDisplayDate(dateStr: string): string {
 }
 
 /**
- * แสดงผลเวลาในรูปแบบ 24 ชั่วโมง (24-Hour Clock HH:mm น.) ตามมาตรฐานไทย (Asia/Bangkok)
- * ป้องกันการแสดงผลแบบ AM/PM อย่างสิ้นเชิง
- */
-export function formatDisplayTime(timeStr: string): string {
-  if (!timeStr) return '—';
-  const trimmed = timeStr.trim();
-
-  // กรณีเป็น ISO string หรือมีวันที่ติดมาด้วย เช่น "2026-11-18T19:26:00.000Z"
-  if (trimmed.includes('T')) {
-    const d = new Date(trimmed);
-    if (!isNaN(d.getTime())) {
-      return (
-        d.toLocaleTimeString('th-TH', {
-          timeZone: 'Asia/Bangkok',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        }) + ' น.'
-      );
-    }
-  }
-
-  // กรณีเป็นรูปแบบข้อความเวลา เช่น "19:26", "19:26:00", หรือมี AM/PM หลงมา
-  const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
-  if (match12) {
-    let hour = parseInt(match12[1], 10);
-    const minute = match12[2];
-    const meridian = match12[3].toUpperCase();
-    if (meridian === 'PM' && hour < 12) hour += 12;
-    if (meridian === 'AM' && hour === 12) hour = 0;
-    return `${String(hour).padStart(2, '0')}:${minute} น.`;
-  }
-
-  // รูปแบบ "HH:mm" ปกติ
-  const parts = trimmed.split(':');
-  if (parts.length >= 2) {
-    const h = parts[0].padStart(2, '0').slice(-2);
-    const m = parts[1].slice(0, 2).padStart(2, '0');
-    return `${h}:${m} น.`;
-  }
-
-  return `${trimmed} น.`;
-}
-
-/**
  * แปลงสตริงเวลาใดๆ ให้เป็นรูปแบบ HH:mm มาตรฐาน (24 ชม.)
+ * รองรับทุกรูปแบบอย่างสมบูรณ์:
+ * - "09:00" หรือ "9:00"
+ * - "09:00:00"
+ * - "1899-12-30T09:00:00" หรือ "1899-12-30T09:00:00.000Z" (เวลาจาก Google Sheets)
+ * - "2026-11-23T09:00:00"
+ * - "09:00 AM" หรือ "04:30 PM"
  */
 export function formatTimeTo24Hours(timeStr: string): string {
   if (!timeStr) return '';
   const trimmed = timeStr.trim();
+  if (!trimmed || trimmed === '-') return '';
+
+  // กรณีเป็น ISO string หรือมี 'T' เช่น "1899-12-30T09:00:00"
+  if (trimmed.includes('T')) {
+    const timePart = trimmed.split('T')[1];
+    if (timePart) {
+      const match = timePart.match(/^(\d{1,2}):(\d{2})/);
+      if (match) {
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      }
+    }
+  }
+
+  // กรณีมีช่องว่างแยกวันที่กับเวลา เช่น "1899-12-30 09:00:00"
+  if (trimmed.includes(' ') && trimmed.includes('-')) {
+    const parts = trimmed.split(' ');
+    const possibleTime = parts[1];
+    if (possibleTime) {
+      const match = possibleTime.match(/^(\d{1,2}):(\d{2})/);
+      if (match) {
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      }
+    }
+  }
+
+  // กรณีเป็นรูปแบบ 12 ชั่วโมงมี AM/PM
   const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
   if (match12) {
     let hour = parseInt(match12[1], 10);
@@ -163,19 +150,40 @@ export function formatTimeTo24Hours(timeStr: string): string {
     if (meridian === 'AM' && hour === 12) hour = 0;
     return `${String(hour).padStart(2, '0')}:${minute}`;
   }
-  const parts = trimmed.split(':');
-  if (parts.length >= 2) {
-    const h = parts[0].padStart(2, '0').slice(-2);
-    const m = parts[1].slice(0, 2).padStart(2, '0');
-    return `${h}:${m}`;
+
+  // กรณีเป็น "HH:mm" หรือ "HH:mm:ss"
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})/);
+  if (match) {
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
   }
+
   return trimmed.slice(0, 5);
+}
+
+/**
+ * แสดงผลเวลาในรูปแบบ 24 ชั่วโมง (24-Hour Clock HH:mm น.) ตามมาตรฐานไทย (Asia/Bangkok)
+ * ป้องกันการแสดงผลแบบ AM/PM และแก้ปัญหาปี 1899 ของ Google Sheets อย่างสิ้นเชิง
+ */
+export function formatDisplayTime(timeStr: string): string {
+  if (!timeStr) return '—';
+  const trimmed = timeStr.trim();
+  if (!trimmed || trimmed === '-') return '—';
+
+  const formatted = formatTimeTo24Hours(trimmed);
+  if (formatted) {
+    return `${formatted} น.`;
+  }
+
+  return `${trimmed} น.`;
 }
 
 export function calculateDurationHours(startTime: string, endTime: string): string {
   if (!startTime || !endTime) return '—';
-  const [sh, sm] = startTime.split(':').map(Number);
-  const [eh, em] = endTime.split(':').map(Number);
+  const cleanStart = formatTimeTo24Hours(startTime);
+  const cleanEnd = formatTimeTo24Hours(endTime);
+  if (!cleanStart || !cleanEnd) return '—';
+  const [sh, sm] = cleanStart.split(':').map(Number);
+  const [eh, em] = cleanEnd.split(':').map(Number);
   if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return '—';
 
   let diffMinutes = eh * 60 + em - (sh * 60 + sm);

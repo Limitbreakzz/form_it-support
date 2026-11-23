@@ -28,6 +28,7 @@ import {
 } from '../types';
 import {
   formatDisplayDate,
+  formatTimeTo24Hours,
   generateRecordId,
   generateUniqueReceiptNumber,
   getCurrentDateISO,
@@ -131,7 +132,9 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
     if (editingRecord) {
       setReceiptNumber(editingRecord.ReceiptNumber);
       setDate(editingRecord.Date ? editingRecord.Date.split('T')[0] : getCurrentDateISO());
-      setTime(editingRecord.Time ? editingRecord.Time.slice(0, 5) : '09:00');
+      setTime(
+        editingRecord.Time ? formatTimeTo24Hours(editingRecord.Time) || '09:00' : '09:00'
+      );
       setFullName(editingRecord.FullName);
       setPhoneNumber(editingRecord.PhoneNumber);
       setDepartment(editingRecord.Department || '');

@@ -26,6 +26,7 @@ import {
   exportToExcelCSV,
   formatDisplayDate,
   formatDisplayTime,
+  formatTimeTo24Hours,
   generateRecordId,
   getCurrentDateISO,
   getCurrentTime24,
@@ -128,12 +129,12 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
       );
       setWorkStartTime(
         initialEditingRecord.WorkStartTime
-          ? initialEditingRecord.WorkStartTime.slice(0, 5)
+          ? formatTimeTo24Hours(initialEditingRecord.WorkStartTime) || '08:30'
           : '08:30'
       );
       setWorkEndTime(
         initialEditingRecord.WorkEndTime
-          ? initialEditingRecord.WorkEndTime.slice(0, 5)
+          ? formatTimeTo24Hours(initialEditingRecord.WorkEndTime) || '16:00'
           : '16:00'
       );
       setRemarks(
@@ -219,8 +220,12 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
   const executeDoEdit = (rec: AnyWorkTimeRecord) => {
     setEditingRecord(rec);
     setDate(rec.Date ? rec.Date.split('T')[0] : getCurrentDateISO());
-    setWorkStartTime(rec.WorkStartTime ? rec.WorkStartTime.slice(0, 5) : '08:30');
-    setWorkEndTime(rec.WorkEndTime ? rec.WorkEndTime.slice(0, 5) : '17:30');
+    setWorkStartTime(
+      rec.WorkStartTime ? formatTimeTo24Hours(rec.WorkStartTime) || '08:30' : '08:30'
+    );
+    setWorkEndTime(
+      rec.WorkEndTime ? formatTimeTo24Hours(rec.WorkEndTime) || '17:30' : '17:30'
+    );
     setRemarks(rec.Remarks || '');
 
     if (memberCount === 2) {

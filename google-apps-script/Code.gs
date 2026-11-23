@@ -317,6 +317,15 @@ function formatCellForSheet(header, rawVal) {
     }
     return cleanPhone.startsWith("'") ? cleanPhone : "'" + cleanPhone;
   }
+  if (header === 'Time' || header === 'WorkStartTime' || header === 'WorkEndTime') {
+    if (str.indexOf('T') !== -1) {
+      var timePart = str.split('T')[1];
+      if (timePart) {
+        return timePart.substring(0, 5);
+      }
+    }
+    return str.substring(0, 5);
+  }
   return str;
 }
 
@@ -407,7 +416,12 @@ function readSheetRecords(sheetKey) {
     for (var c = 0; c < headers.length; c++) {
       var val = row[c];
       if (val instanceof Date) {
-        val = Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
+        var year = val.getFullYear();
+        if (year === 1899 || year === 1900 || headers[c] === 'Time' || headers[c] === 'WorkStartTime' || headers[c] === 'WorkEndTime') {
+          val = Utilities.formatDate(val, Session.getScriptTimeZone(), "HH:mm");
+        } else {
+          val = Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ss");
+        }
       }
       var strVal = (val !== undefined && val !== null) ? String(val).trim() : '';
       if (headers[c] === 'PhoneNumber') {
@@ -415,6 +429,13 @@ function readSheetRecords(sheetKey) {
           strVal = strVal.substring(1);
         } else if (/^[689]\d{8}$/.test(strVal)) {
           strVal = '0' + strVal;
+        }
+      } else if (headers[c] === 'Time' || headers[c] === 'WorkStartTime' || headers[c] === 'WorkEndTime') {
+        if (strVal.indexOf('T') !== -1) {
+          var timePart = strVal.split('T')[1];
+          if (timePart) {
+            strVal = timePart.substring(0, 5);
+          }
         }
       }
       obj[headers[c]] = strVal;
