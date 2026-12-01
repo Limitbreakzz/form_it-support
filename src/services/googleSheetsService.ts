@@ -97,19 +97,32 @@ async function fetchLanBackend<T = unknown>(
   }
 }
 
+const DEFAULT_GAS_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbzZIjY0FIeI1hiKg34Jc5wMJPwKNSzLCoqbq253mrLNy0sfq3vCYosbDN42uFj0C1RS/exec';
+const LEGACY_GAS_WEB_APP_URLS = [
+  'https://script.google.com/macros/s/AKfycbxCtB8Hkh1ARiCKdLir321BxeENl_5ybBEhFJrQTnlrLLELq_s5Xwep4Htd7eUfzDVe/exec',
+];
+
 /**
  * ดึงค่า URL ของ Google Apps Script Web App ที่ตั้งค่าไว้
  */
 export function getConfiguredGasUrl(): string {
-  const fromStorage = localStorage.getItem(GAS_URL_STORAGE_KEY);
-  if (fromStorage && fromStorage.trim().startsWith('https://script.google.com/')) {
-    return fromStorage.trim();
+  const fromStorage = localStorage.getItem(GAS_URL_STORAGE_KEY)?.trim();
+  if (fromStorage && fromStorage.startsWith('https://script.google.com/')) {
+    if (LEGACY_GAS_WEB_APP_URLS.includes(fromStorage)) {
+      localStorage.setItem(GAS_URL_STORAGE_KEY, DEFAULT_GAS_WEB_APP_URL);
+      return DEFAULT_GAS_WEB_APP_URL;
+    }
+    return fromStorage;
   }
   const envUrl = import.meta.env.VITE_GAS_WEB_APP_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().startsWith('https://script.google.com/')) {
+    if (LEGACY_GAS_WEB_APP_URLS.includes(envUrl.trim())) {
+      return DEFAULT_GAS_WEB_APP_URL;
+    }
     return envUrl.trim();
   }
-  return 'https://script.google.com/macros/s/AKfycbxCtB8Hkh1ARiCKdLir321BxeENl_5ybBEhFJrQTnlrLLELq_s5Xwep4Htd7eUfzDVe/exec';
+  return DEFAULT_GAS_WEB_APP_URL;
 }
 
 export function setConfiguredGasUrl(url: string): void {
