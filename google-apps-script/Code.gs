@@ -22,6 +22,8 @@
  *      or set VITE_GAS_WEB_APP_URL in your .env file.
  */
 
+var WORK_PHOTOS_FOLDER_ID = '1FS3KpWcQGrLPxCLG-wxgv_TBNHR-BhdN';
+
 var SHEET_CONFIG = {
   REQUESTS: {
     name: 'IT Support Requests',
@@ -80,7 +82,8 @@ var SHEET_CONFIG = {
       'Member2Signature',
       'Remarks',
       'CreatedAt',
-      'UpdatedAt'
+      'UpdatedAt',
+      'WorkPhotos'
     ],
     thaiHeaders: [
       'รหัสรายการ',
@@ -94,7 +97,8 @@ var SHEET_CONFIG = {
       'ลายเซ็นช่างคนที่ 2',
       'หมายเหตุ',
       'เวลาบันทึกข้อมูล',
-      'เวลาอัปเดตล่าสุด'
+      'เวลาอัปเดตล่าสุด',
+      'ภาพการทำงาน'
     ]
   },
   GROUP_2: {
@@ -113,7 +117,8 @@ var SHEET_CONFIG = {
       'Member3Signature',
       'Remarks',
       'CreatedAt',
-      'UpdatedAt'
+      'UpdatedAt',
+      'WorkPhotos'
     ],
     thaiHeaders: [
       'รหัสรายการ',
@@ -129,7 +134,8 @@ var SHEET_CONFIG = {
       'ลายเซ็นช่างคนที่ 3',
       'หมายเหตุ',
       'เวลาบันทึกข้อมูล',
-      'เวลาอัปเดตล่าสุด'
+      'เวลาอัปเดตล่าสุด',
+      'ภาพการทำงาน'
     ]
   },
   GROUP_3: {
@@ -148,7 +154,8 @@ var SHEET_CONFIG = {
       'Member3Signature',
       'Remarks',
       'CreatedAt',
-      'UpdatedAt'
+      'UpdatedAt',
+      'WorkPhotos'
     ],
     thaiHeaders: [
       'รหัสรายการ',
@@ -164,7 +171,8 @@ var SHEET_CONFIG = {
       'ลายเซ็นช่างคนที่ 3',
       'หมายเหตุ',
       'เวลาบันทึกข้อมูล',
-      'เวลาอัปเดตล่าสุด'
+      'เวลาอัปเดตล่าสุด',
+      'ภาพการทำงาน'
     ]
   }
 };
@@ -484,6 +492,18 @@ function doGet(e) {
       });
     }
 
+    if (action === 'listWorkPhotos') {
+      var targetFolderId = (e.parameter && e.parameter.folderId) ? e.parameter.folderId : WORK_PHOTOS_FOLDER_ID;
+      var photos = listWorkPhotosFromDrive(targetFolderId);
+      return jsonResponse({
+        success: true,
+        folderId: targetFolderId,
+        folderUrl: 'https://drive.google.com/drive/folders/' + targetFolderId,
+        photos: photos,
+        timestamp: new Date().toISOString()
+      });
+    }
+
     return jsonResponse({
       success: true,
       data: {
@@ -523,6 +543,29 @@ function doPost(e) {
       return jsonResponse({
         success: true,
         message: 'All 4 worksheets initialized with headers.'
+      });
+    }
+
+    if (action === 'uploadWorkPhoto') {
+      var uploadedFile = uploadWorkPhotoToDrive(payload);
+      return jsonResponse({
+        success: true,
+        action: 'uploadWorkPhoto',
+        file: uploadedFile
+      });
+    }
+
+    if (action === 'deleteWorkPhoto') {
+      var targetFileId = String(payload.fileId || '');
+      if (!targetFileId) {
+        throw new Error('fileId is required for deleting a photo.');
+      }
+      var deleted = deleteWorkPhotoFromDrive(targetFileId);
+      return jsonResponse({
+        success: true,
+        action: 'deleteWorkPhoto',
+        deletedFileId: targetFileId,
+        trashed: deleted
       });
     }
 
@@ -691,6 +734,100 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * ============================================================================
+ * ฟังก์ชันจัดการภาพการทำงานบน Google Drive (Folder: 1FS3KpWcQGrLPxCLG-wxgv_TBNHR-BhdN)
+ * ============================================================================
+ */
+function uploadWorkPhotoToDrive(payload) {
+  var folderId = payload.folderId || WORK_PHOTOS_FOLDER_ID;
+  var folder = DriveApp.getFolderById(folderId);
+
+  var rawBase64 = String(payload.base64Data || '');
+  var mimeType = String(payload.mimeType || 'image/jpeg');
+
+  // รองรับทั้งรูปแบบ Data URL (data:image/jpeg;base64,...) และ Base64 ล้วน
+  if (rawBase64.indexOf(',') !== -1 && rawBase64.indexOf('data:') === 0) {
+    var headerPart = rawBase64.split(',')[0];
+    var mimeMatch = headerPart.match(/data:([^;]+);base64/);
+    if (mimeMatch && mimeMatch[1]) {
+      mimeType = mimeMatch[1];
+    }
+    rawBase64 = rawBase64.split(',')[1];
+  }
+
+  if (!rawBase64) {
+    throw new Error('ไม่พบข้อมูลไฟล์ภาพสำหรับการอัปโหลด');
+  }
+
+  var safeName = String(payload.fileName || '').replace(/[\\/:*?"<>|]/g, '_').trim();
+  if (!safeName) {
+    var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+    var ext = mimeType.indexOf('png') !== -1 ? 'png' : mimeType.indexOf('webp') !== -1 ? 'webp' : 'jpg';
+    safeName = 'work_photo_' + stamp + '.' + ext;
+  }
+
+  var decodedBytes = Utilities.base64Decode(rawBase64);
+  var blob = Utilities.newBlob(decodedBytes, mimeType, safeName);
+  var file = folder.createFile(blob);
+
+  // เปิดสิทธิ์ให้ทุกคนที่มีลิงก์สามารถดูภาพได้ เพื่อแสดงพรีวิวบนหน้าเว็บแอป
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (sharingErr) {
+    Logger.log('Cannot set public sharing (workspace policy): ' + sharingErr);
+  }
+
+  var fileId = file.getId();
+  return {
+    id: fileId,
+    name: file.getName(),
+    url: file.getUrl(),
+    viewUrl: 'https://drive.google.com/uc?export=view&id=' + fileId,
+    thumbnailUrl: 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w800',
+    mimeType: file.getMimeType(),
+    size: file.getSize(),
+    uploadedAt: file.getDateCreated().toISOString()
+  };
+}
+
+function listWorkPhotosFromDrive(folderId) {
+  var folder = DriveApp.getFolderById(folderId || WORK_PHOTOS_FOLDER_ID);
+  var files = folder.getFiles();
+  var items = [];
+  while (files.hasNext()) {
+    var file = files.next();
+    if (file.isTrashed()) continue;
+    var mime = file.getMimeType() || '';
+    if (mime.indexOf('image/') !== 0) continue;
+
+    var fileId = file.getId();
+    items.push({
+      id: fileId,
+      name: file.getName(),
+      url: file.getUrl(),
+      viewUrl: 'https://drive.google.com/uc?export=view&id=' + fileId,
+      thumbnailUrl: 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w800',
+      mimeType: mime,
+      size: file.getSize(),
+      uploadedAt: file.getDateCreated().toISOString()
+    });
+  }
+
+  // เรียงจากใหม่ล่าสุดไปเก่าสุด
+  items.sort(function(a, b) {
+    return a.uploadedAt < b.uploadedAt ? 1 : a.uploadedAt > b.uploadedAt ? -1 : 0;
+  });
+
+  return items.slice(0, 120);
+}
+
+function deleteWorkPhotoFromDrive(fileId) {
+  var file = DriveApp.getFileById(fileId);
+  file.setTrashed(true);
+  return true;
 }
 
 /**

@@ -1,19 +1,22 @@
 import React from 'react';
 import {
   ArrowRight,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Database,
+  ExternalLink,
   FileSpreadsheet,
   FolderKanban,
+  FolderOpen,
   Loader2,
   ShieldCheck,
   Users,
   Wrench,
 } from 'lucide-react';
 import { NavigationTab, WORK_TIME_GROUPS } from '../types';
-import { AllSheetsData } from '../services/googleSheetsService';
+import { AllSheetsData, WORK_PHOTOS_DRIVE_FOLDER_URL } from '../services/googleSheetsService';
 import { Badge, Button, Card, RunningDots } from './ui/DesignSystem';
 
 interface DashboardHomeProps {
@@ -356,6 +359,48 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
           </div>
         </Card>
       </div>
+
+      {/* การ์ดทางลัดคลังภาพการทำงาน (Google Drive) */}
+      <Card className="p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-start gap-4 min-w-0">
+          <div
+            className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/70 shrink-0"
+            aria-hidden="true"
+          >
+            <Camera className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              คลังภาพถ่ายประกอบการทำงาน (Google Drive)
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              อัปโหลดและเรียกดูภาพการทำงานของทีมช่าง จัดเก็บตรงเข้าโฟลเดอร์ Google Drive ของศูนย์ IT Support โดยอัตโนมัติ
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <a
+            href={WORK_PHOTOS_DRIVE_FOLDER_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition"
+          >
+            <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>เปิดโฟลเดอร์ Drive</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            icon={<Camera className="w-4 h-4" />}
+            onClick={() => onNavigate('work-photos')}
+          >
+            อัปโหลด / ดูคลังภาพ
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 };

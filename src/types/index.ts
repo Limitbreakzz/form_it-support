@@ -6,8 +6,20 @@ export type NavigationTab =
   | 'work-time-group-1'
   | 'work-time-group-2'
   | 'work-time-group-3'
+  | 'work-photos'
   | 'history'
   | 'setup';
+
+export interface WorkPhotoItem {
+  id: string;
+  name: string;
+  url: string;
+  viewUrl?: string;
+  thumbnailUrl: string;
+  mimeType?: string;
+  size?: number;
+  uploadedAt: string;
+}
 
 export type DeviceType =
   | 'Hardware'
@@ -223,6 +235,7 @@ export interface WorkTimeGroup1Record {
   Remarks: string;
   CreatedAt: string;
   UpdatedAt: string;
+  WorkPhotos?: string; // JSON string of WorkPhotoItem[]
   SyncStatus?: 'synced' | 'pending_sync' | 'local_only';
 }
 
@@ -241,6 +254,7 @@ export interface WorkTimeGroup2Or3Record {
   Remarks: string;
   CreatedAt: string;
   UpdatedAt: string;
+  WorkPhotos?: string; // JSON string of WorkPhotoItem[]
   SyncStatus?: 'synced' | 'pending_sync' | 'local_only';
 }
 

@@ -2,6 +2,7 @@ import {
   AnyWorkTimeRecord,
   ServiceRequestRecord,
   SheetKey,
+  WorkPhotoItem,
   WorkTimeGroup1Record,
   WorkTimeGroup2Or3Record,
   WORKSHEET_NAMES,
@@ -758,4 +759,280 @@ export async function syncPendingRecordsToCloud(): Promise<{
   });
 
   return { syncedCount, failedCount };
+}
+
+// ============================================================================
+// ระบบจัดการภาพถ่ายการทำงานบน Google Drive
+// ============================================================================
+
+export const WORK_PHOTOS_DRIVE_FOLDER_ID = '1FS3KpWcQGrLPxCLG-wxgv_TBNHR-BhdN';
+export const WORK_PHOTOS_DRIVE_FOLDER_URL =
+  'https://drive.google.com/drive/folders/1FS3KpWcQGrLPxCLG-wxgv_TBNHR-BhdN?usp=drive_link';
+
+const WORK_PHOTOS_CACHE_KEY = 'it_support_work_photos_cache_v1';
+
+export function getCachedWorkPhotos(): WorkPhotoItem[] {
+  try {
+    const raw = localStorage.getItem(WORK_PHOTOS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCachedWorkPhotos(photos: WorkPhotoItem[]): void {
+  try {
+    localStorage.setItem(WORK_PHOTOS_CACHE_KEY, JSON.stringify(photos));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function parseWorkPhotos(raw?: string | null): WorkPhotoItem[] {
+  if (!raw || raw === '-' || raw === '[]') return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item) => item && typeof item.url === 'string');
+    }
+  } catch {
+    // รองรับกรณีข้อความเป็น URL คั่นด้วยเครื่องหมายจุลภาค
+    const urls = String(raw)
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith('http'));
+    return urls.map((url, i) => ({
+      id: `legacy_${i}`,
+      name: `ภาพการทำงาน ${i + 1}`,
+      url,
+      thumbnailUrl: url,
+      uploadedAt: '',
+    }));
+  }
+  return [];
+}
+
+/**
+ * ย่อและบีบอัดภาพฝั่งเบราว์เซอร์ก่อนส่งไปยัง Google Apps Script
+ * เพื่อความรวดเร็วและความเสถียรในการอัปโหลดเข้า Google Drive
+ */
+export async function compressImageToBase64(
+  file: File,
+  maxDimension = 1600,
+  quality = 0.82
+): Promise<{ base64Data: string; mimeType: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ภาพได้'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพที่รองรับ'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('ไม่สามารถประมวลผลรูปภาพได้'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const mimeType = 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mimeType, quality);
+        resolve({ base64Data: dataUrl, mimeType });
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * อัปโหลดภาพถ่ายการทำงานไปยังโฟลเดอร์ Google Drive ผ่าน Google Apps Script
+ */
+export async function uploadWorkPhotoToDrive(params: {
+  file: File;
+  date?: string;
+  groupLabel?: string;
+  description?: string;
+}): Promise<{ success: boolean; file?: WorkPhotoItem; error?: string }> {
+  const url = getConfiguredGasUrl();
+  if (!url) {
+    return {
+      success: false,
+      error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อ Google Apps Script Web App',
+    };
+  }
+
+  try {
+    const { base64Data, mimeType } = await compressImageToBase64(params.file);
+    const datePart = (params.date || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
+    const groupPart = (params.groupLabel || 'IT-Support').replace(/[\\/:*?"<>|]/g, '').trim();
+    const descPart = (params.description || '')
+      .replace(/[\\/:*?"<>|]/g, '')
+      .trim()
+      .slice(0, 40);
+    const timeSuffix = new Date()
+      .toTimeString()
+      .slice(0, 8)
+      .replace(/:/g, '');
+    const fileName = descPart
+      ? `${datePart}_${groupPart}_${descPart}_${timeSuffix}.jpg`
+      : `${datePart}_${groupPart}_${timeSuffix}.jpg`;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
+
+    const response = await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadWorkPhoto',
+        folderId: WORK_PHOTOS_DRIVE_FOLDER_ID,
+        fileName,
+        mimeType,
+        base64Data,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const json = await response.json();
+    if (json && json.success && json.file) {
+      const uploaded = json.file as WorkPhotoItem;
+      const cached = getCachedWorkPhotos();
+      saveCachedWorkPhotos([uploaded, ...cached.filter((p) => p.id !== uploaded.id)]);
+      return { success: true, file: uploaded };
+    }
+
+    const errMsg = String(json?.error || 'ไม่สามารถอัปโหลดภาพไปยัง Google Drive ได้');
+    if (errMsg.includes('Unsupported action')) {
+      return {
+        success: false,
+        error:
+          'Google Apps Script ยังเป็นเวอร์ชันเดิม กรุณาคัดลอกโค้ดใหม่จากหน้าตั้งค่าและกดเผยแพร่เวอร์ชันใหม่ (Deploy) เพื่อให้รองรับการอัปโหลดภาพไปยัง Google Drive',
+      };
+    }
+    return { success: false, error: errMsg };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? `อัปโหลดภาพไม่สำเร็จ: ${err.message}`
+          : 'เกิดข้อผิดพลาดขณะอัปโหลดภาพไปยัง Google Drive',
+    };
+  }
+}
+
+/**
+ * ดึงรายการภาพการทำงานทั้งหมดจากโฟลเดอร์ Google Drive
+ */
+export async function fetchWorkPhotosFromDrive(): Promise<{
+  success: boolean;
+  photos: WorkPhotoItem[];
+  error?: string;
+}> {
+  const url = getConfiguredGasUrl();
+  if (!url) {
+    return {
+      success: false,
+      photos: getCachedWorkPhotos(),
+      error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อ Google Apps Script',
+    };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const separator = url.includes('?') ? '&' : '?';
+    const response = await fetch(
+      `${url}${separator}action=listWorkPhotos&folderId=${encodeURIComponent(WORK_PHOTOS_DRIVE_FOLDER_ID)}`,
+      {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const json = await response.json();
+    if (json && json.success && Array.isArray(json.photos)) {
+      saveCachedWorkPhotos(json.photos);
+      return { success: true, photos: json.photos };
+    }
+    return {
+      success: false,
+      photos: getCachedWorkPhotos(),
+      error:
+        json?.error ||
+        'ยังไม่พบฟังก์ชันดึงภาพใน Google Apps Script กรุณาอัปเดตและเผยแพร่โค้ด Code.gs เวอร์ชันใหม่',
+    };
+  } catch (err) {
+    return {
+      success: false,
+      photos: getCachedWorkPhotos(),
+      error:
+        err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อ Google Drive ได้ในขณะนี้',
+    };
+  }
+}
+
+/**
+ * ลบภาพการทำงานใน Google Drive (ย้ายลงถังขยะ)
+ */
+export async function deleteWorkPhotoFromDrive(fileId: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  const url = getConfiguredGasUrl();
+  if (!url) {
+    return { success: false, error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อ Google Apps Script' };
+  }
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'deleteWorkPhoto',
+        fileId,
+      }),
+    });
+    const json = await response.json();
+    if (json && json.success) {
+      const cached = getCachedWorkPhotos().filter((p) => p.id !== fileId);
+      saveCachedWorkPhotos(cached);
+      return { success: true };
+    }
+    return { success: false, error: json?.error || 'ไม่สามารถลบไฟล์ภาพบน Google Drive ได้' };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'เกิดข้อผิดพลาดขณะลบภาพ',
+    };
+  }
 }

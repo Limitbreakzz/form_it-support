@@ -1,26 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Camera,
   CheckCircle2,
   Clock,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
+  FolderOpen,
+  Image as ImageIcon,
+  Loader2,
   Lock,
   PlusCircle,
   Printer,
   Save,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   AnyWorkTimeRecord,
   GroupConfig,
+  WorkPhotoItem,
   WorkTimeGroup1Record,
   WorkTimeGroup2Or3Record,
 } from '../types';
+import {
+  parseWorkPhotos,
+  uploadWorkPhotoToDrive,
+  WORK_PHOTOS_DRIVE_FOLDER_URL,
+} from '../services/googleSheetsService';
 import {
   calculateDurationHours,
   exportToExcelCSV,
@@ -85,6 +97,9 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
   const [workStartTime, setWorkStartTime] = useState<string>('09:00');
   const [workEndTime, setWorkEndTime] = useState<string>('16:00');
   const [remarks, setRemarks] = useState<string>('');
+  const [workPhotos, setWorkPhotos] = useState<WorkPhotoItem[]>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   const parseSigAndStatus = (
     sigVal?: string
@@ -142,6 +157,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
           ? initialEditingRecord.Remarks
           : ''
       );
+      setWorkPhotos(parseWorkPhotos(initialEditingRecord.WorkPhotos));
 
       if (memberCount === 2) {
         const r1 = initialEditingRecord as WorkTimeGroup1Record;
@@ -176,6 +192,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
       setWorkStartTime('09:00');
       setWorkEndTime('16:00');
       setRemarks('');
+      setWorkPhotos([]);
       setMemberNames(getInitialNames());
       setMemberSignatures(Array(memberCount).fill(''));
       setMemberStatuses(Array(memberCount).fill('present'));
@@ -227,6 +244,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
       rec.WorkEndTime ? formatTimeTo24Hours(rec.WorkEndTime) || '17:30' : '17:30'
     );
     setRemarks(rec.Remarks || '');
+    setWorkPhotos(parseWorkPhotos(rec.WorkPhotos));
 
     if (memberCount === 2) {
       const r1 = rec as WorkTimeGroup1Record;
@@ -297,6 +315,8 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
       return memberSignatures[idx] || '';
     };
 
+    const serializedPhotos = workPhotos.length > 0 ? JSON.stringify(workPhotos) : '-';
+
     if (memberCount === 2) {
       const group1Record: WorkTimeGroup1Record = {
         RecordID: editingRecord ? editingRecord.RecordID : generateRecordId(),
@@ -311,6 +331,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
         Remarks: remarks.trim() || '-',
         CreatedAt: editingRecord ? editingRecord.CreatedAt : nowIso,
         UpdatedAt: nowIso,
+        WorkPhotos: serializedPhotos,
       };
       return group1Record;
     } else {
@@ -329,6 +350,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
         Remarks: remarks.trim() || '-',
         CreatedAt: editingRecord ? editingRecord.CreatedAt : nowIso,
         UpdatedAt: nowIso,
+        WorkPhotos: serializedPhotos,
       };
       return group2Or3Record;
     }
@@ -424,6 +446,7 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
       setEditingRecord(null);
       if (onCancelEdit) onCancelEdit();
       setRemarks('');
+      setWorkPhotos([]);
       setWorkStartTime('09:00');
       setWorkEndTime('16:00');
       setMemberSignatures(Array(memberCount).fill(''));
@@ -704,6 +727,137 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
               onChange={(e) => setRemarks(e.target.value)}
               placeholder="เช่น ประจำจุดรับซ่อมคอมพิวเตอร์, ลงโปรแกรมห้องปฏิบัติการ, ตรวจเช็กระบบเครือข่าย..."
             />
+
+            {/* 7. ภาพถ่ายประกอบการทำงาน (บันทึกลง Google Drive อัตโนมัติ) */}
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                  7. ภาพถ่ายประกอบการทำงาน{' '}
+                  <span className="font-normal text-slate-500 dark:text-slate-400">
+                    (ถ้ามี • บันทึกลง Google Drive อัตโนมัติ)
+                  </span>
+                </label>
+                <a
+                  href={WORK_PHOTOS_DRIVE_FOLDER_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>เปิดโฟลเดอร์ Google Drive</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    แนบภาพบรรยากาศการทำงานหรือผลงานซ่อมได้หลายภาพ ระบบจะอัปโหลดเก็บไว้ในโฟลเดอร์ Google Drive ของศูนย์ทันที
+                  </div>
+                  <div className="shrink-0">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const files = e.target.files;
+                        if (!files || files.length === 0) return;
+                        const imageFiles = Array.from(files).filter((f) =>
+                          f.type.startsWith('image/')
+                        );
+                        if (imageFiles.length === 0) {
+                          toast.error('กรุณาเลือกไฟล์รูปภาพเท่านั้น');
+                          return;
+                        }
+                        setIsUploadingPhoto(true);
+                        let uploadedCount = 0;
+                        try {
+                          for (const file of imageFiles) {
+                            const res = await uploadWorkPhotoToDrive({
+                              file,
+                              date,
+                              groupLabel: dayTechnicianLabel,
+                              description: remarks,
+                            });
+                            if (res.success && res.file) {
+                              uploadedCount++;
+                              setWorkPhotos((prev) => [...prev, res.file!]);
+                            } else if (res.error) {
+                              toast.error(res.error);
+                            }
+                          }
+                          if (uploadedCount > 0) {
+                            toast.success(
+                              `อัปโหลดภาพการทำงานลง Google Drive แล้ว ${uploadedCount} ภาพ`
+                            );
+                          }
+                        } finally {
+                          setIsUploadingPhoto(false);
+                          if (photoInputRef.current) photoInputRef.current.value = '';
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUploadingPhoto}
+                      onClick={() => photoInputRef.current?.click()}
+                      icon={
+                        isUploadingPhoto ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Camera className="w-4 h-4" />
+                        )
+                      }
+                    >
+                      {isUploadingPhoto ? 'กำลังอัปโหลดลง Drive...' : 'เลือก / ถ่ายภาพการทำงาน'}
+                    </Button>
+                  </div>
+                </div>
+
+                {workPhotos.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
+                    {workPhotos.map((photo) => (
+                      <div
+                        key={photo.id}
+                        className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      >
+                        <a
+                          href={photo.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block aspect-[4/3] bg-slate-100 dark:bg-slate-950 overflow-hidden"
+                        >
+                          <img
+                            src={photo.thumbnailUrl || photo.viewUrl || photo.url}
+                            alt={photo.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setWorkPhotos((prev) => prev.filter((p) => p.id !== photo.id))
+                          }
+                          title="นำภาพนี้ออกจากรายการ"
+                          aria-label={`นำภาพ ${photo.name} ออก`}
+                          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-slate-950/75 text-white hover:bg-red-600 transition"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <div className="px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 truncate">
+                          {photo.name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* ปุ่มบันทึกข้อมูล (รูปแบบเดียวกับฟอร์มขอรับบริการ IT Support) */}
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1203,6 +1357,53 @@ export const WorkTimeGroupForm: React.FC<WorkTimeGroupFormProps> = ({
                 })}
               </div>
             </div>
+
+            {(() => {
+              const attachedPhotos = parseWorkPhotos(drawerWorkRecord.WorkPhotos);
+              if (attachedPhotos.length === 0) return null;
+              return (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                      <span>ภาพถ่ายประกอบการทำงาน ({attachedPhotos.length} ภาพ)</span>
+                    </span>
+                    <a
+                      href={WORK_PHOTOS_DRIVE_FOLDER_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>เปิดโฟลเดอร์</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                  <div className="p-4 grid grid-cols-2 gap-3 bg-white dark:bg-slate-900">
+                    {attachedPhotos.map((photo) => (
+                      <a
+                        key={photo.id}
+                        href={photo.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                      >
+                        <div className="aspect-[4/3] overflow-hidden">
+                          <img
+                            src={photo.thumbnailUrl || photo.viewUrl || photo.url}
+                            alt={photo.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </div>
+                        <div className="px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 truncate">
+                          {photo.name}
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </Drawer>

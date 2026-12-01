@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Camera,
   Clock,
   Database,
   FolderKanban,
@@ -36,6 +37,7 @@ import { ServiceRequestForm } from './components/ServiceRequestForm';
 import { WorkTimeGroupForm } from './components/WorkTimeGroupForm';
 import { SubmissionHistoryView } from './components/SubmissionHistoryView';
 import { GoogleSheetsSetupView } from './components/GoogleSheetsSetupView';
+import { WorkPhotosView } from './components/WorkPhotosView';
 import { LoginView } from './components/LoginView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Badge, Drawer, RunningDots, toast, ToastContainer } from './components/ui/DesignSystem';
@@ -208,6 +210,11 @@ export function App() {
       label: 'ลงเวลา: ช่างวันศุกร์ (3 คน)',
       icon: <Clock className="w-5 h-5 shrink-0" />,
       badge: sheetsData.GROUP_3.length,
+    },
+    {
+      id: 'work-photos',
+      label: 'คลังภาพการทำงาน (Google Drive)',
+      icon: <Camera className="w-5 h-5 shrink-0" />,
     },
     {
       id: 'history',
@@ -662,6 +669,13 @@ export function App() {
                   setEditingWorkTimeRecord(null);
                   handleNavigate('dashboard');
                 }}
+              />
+            )}
+
+            {activeTab === 'work-photos' && (
+              <WorkPhotosView
+                onBackToDashboard={() => handleNavigate('dashboard')}
+                onGoToSetup={() => handleNavigate('setup')}
               />
             )}
 
