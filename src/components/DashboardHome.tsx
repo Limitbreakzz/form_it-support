@@ -360,45 +360,51 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
         </Card>
       </div>
 
-      {/* การ์ดทางลัดคลังภาพการทำงาน (Google Drive) */}
-      <Card className="p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-start gap-4 min-w-0">
-          <div
-            className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/70 shrink-0"
-            aria-hidden="true"
-          >
-            <Camera className="w-6 h-6" />
+      {/* การ์ดทางลัดคลังภาพการทำงาน */}
+      <Card className="p-5 sm:p-7 hover-lift group">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
+            <div
+              className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/70 shrink-0 group-hover:scale-105 group-hover:bg-blue-100/80 dark:group-hover:bg-blue-900/50 transition-all duration-200"
+              aria-hidden="true"
+            >
+              <Camera className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  คลังภาพการทำงาน
+                </h2>
+                <Badge variant="emerald">Google Drive</Badge>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                อัปโหลดและเปิดดูภาพการทำงานของทีมช่าง บันทึกเข้าโฟลเดอร์ Google Drive ของศูนย์ IT Support โดยอัตโนมัติ
+              </p>
+            </div>
           </div>
-          <div className="space-y-1 min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-              คลังภาพถ่ายประกอบการทำงาน (Google Drive)
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              อัปโหลดและเรียกดูภาพการทำงานของทีมช่าง จัดเก็บตรงเข้าโฟลเดอร์ Google Drive ของศูนย์ IT Support โดยอัตโนมัติ
-            </p>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <a
-            href={WORK_PHOTOS_DRIVE_FOLDER_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition"
-          >
-            <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>เปิดโฟลเดอร์ Drive</span>
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-          </a>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            icon={<Camera className="w-4 h-4" />}
-            onClick={() => onNavigate('work-photos')}
-          >
-            อัปโหลด / ดูคลังภาพ
-          </Button>
+          <div className="pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2.5 shrink-0">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="w-full lg:w-auto order-1 lg:order-2"
+              icon={<Camera className="w-4 h-4" />}
+              onClick={() => onNavigate('work-photos')}
+            >
+              อัปโหลด / ดูคลังภาพ
+            </Button>
+            <a
+              href={WORK_PHOTOS_DRIVE_FOLDER_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full lg:w-auto order-2 lg:order-1 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            >
+              <FolderOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>เปิดโฟลเดอร์ Drive</span>
+              <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </Card>
     </div>
