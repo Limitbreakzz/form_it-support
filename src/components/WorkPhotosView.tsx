@@ -643,25 +643,25 @@ export const WorkPhotosView: React.FC<WorkPhotosViewProps> = ({
       </Card>
       </div>
 
-      {/* Lightbox แสดงภาพขนาดเต็ม (ใช้ Portal ล็อกกลางหน้าจอ เบลอทับเต็มจอ 100% และล็อกการเลื่อน) */}
+      {/* Lightbox แสดงภาพขนาดเต็ม (ใช้ Portal ล็อกกลางหน้าจอ เบลอทับเต็มจอ 100% รองรับทั้งโหมดสว่างและโหมดมืด) */}
       {lightboxPhoto &&
         createPortal(
           <div
-            className="fixed inset-0 z-[200] w-screen h-[100dvh] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none touch-none"
+            className="fixed inset-0 z-[200] w-screen h-[100dvh] bg-slate-950/60 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none touch-none"
             role="dialog"
             aria-modal="true"
             onClick={() => setLightboxPhoto(null)}
           >
             <div
-              className="relative w-full max-w-3xl max-h-[92dvh] bg-slate-900 rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl flex flex-col"
+              className="relative w-full max-w-3xl max-h-[92dvh] bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700/80 shadow-2xl flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-3 shrink-0">
+              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                     {lightboxPhoto.name}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-400">
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                     อัปโหลดเมื่อ {formatUploadedDate(lightboxPhoto.uploadedAt)}
                   </p>
                 </div>
@@ -670,7 +670,7 @@ export const WorkPhotosView: React.FC<WorkPhotosViewProps> = ({
                     href={lightboxPhoto.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3 py-1.5 rounded-xl bg-blue-950/80 border border-blue-800/70 text-blue-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-blue-900/80 transition"
+                    className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/80 border border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-blue-100 dark:hover:bg-blue-900/80 transition"
                   >
                     <span>เปิดต้นฉบับ</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -679,14 +679,14 @@ export const WorkPhotosView: React.FC<WorkPhotosViewProps> = ({
                     type="button"
                     onClick={() => setLightboxPhoto(null)}
                     aria-label="ปิดหน้าต่างดูภาพ"
-                    className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                   >
                     <X className="w-5 h-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <div className="bg-black flex items-center justify-center overflow-hidden flex-1 min-h-0">
+              <div className="bg-slate-100 dark:bg-slate-950 flex items-center justify-center overflow-hidden flex-1 min-h-0">
                 <img
                   src={lightboxPhoto.thumbnailUrl || lightboxPhoto.viewUrl || lightboxPhoto.url}
                   alt={lightboxPhoto.name}
@@ -695,15 +695,15 @@ export const WorkPhotosView: React.FC<WorkPhotosViewProps> = ({
                 />
               </div>
 
-              <div className="px-4 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-3 text-xs text-slate-400 shrink-0">
-                <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium truncate">
+              <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium truncate">
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">จัดเก็บใน Google Drive แล้ว</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setPhotoToDelete(lightboxPhoto)}
-                  className="text-red-400 font-semibold hover:text-red-300 inline-flex items-center gap-1 shrink-0"
+                  className="text-red-600 dark:text-red-400 font-semibold hover:text-red-700 dark:hover:text-red-300 inline-flex items-center gap-1 shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>ลบภาพนี้</span>
