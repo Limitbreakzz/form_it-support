@@ -213,7 +213,7 @@ export function App() {
     },
     {
       id: 'work-photos',
-      label: 'คลังภาพการทำงาน (Google Drive)',
+      label: 'คลังภาพการทำงาน',
       icon: <Camera className="w-5 h-5 shrink-0" />,
     },
     {
@@ -228,7 +228,7 @@ export function App() {
     },
     {
       id: 'setup',
-      label: 'ตั้งค่าเชื่อมต่อ Google Sheets',
+      label: 'ตั้งค่า Google Sheets',
       icon: <Database className="w-5 h-5 shrink-0" />,
     },
   ];
@@ -275,7 +275,8 @@ export function App() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">
-                    ศูนย์บริการซ่อมและดูแลคอมพิวเตอร์{' '}
+                    <span className="sm:hidden">ศูนย์บริการ </span>
+                    <span className="hidden sm:inline">ศูนย์บริการซ่อมและดูแลคอมพิวเตอร์ </span>
                     <span className="text-blue-600 dark:text-blue-400">IT Support</span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">
@@ -284,22 +285,22 @@ export function App() {
                 </div>
               </button>
 
-              {/* ป้ายบอกตำแหน่งหน้าปัจจุบันบนหน้าจอขนาดใหญ่ (XL ขึ้นไป เพื่อไม่ให้เบียดส่วนควบคุมบนจอแท็บเล็ต/แล็ปท็อป) */}
+              {/* ป้ายบอกตำแหน่งหน้าปัจจุบันบนหน้าจอขนาดใหญ่ (XL ขึ้นไป) */}
               {(() => {
                 const activeNavItem = navItems.find((item) => item.id === activeTab);
                 if (!activeNavItem) return null;
                 return (
-                  <div className="hidden xl:flex items-center gap-2 pl-3 ml-1 border-l border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
-                    <span className="text-blue-600 dark:text-blue-400" aria-hidden="true">
+                  <div className="hidden xl:flex items-center gap-2 pl-3 ml-1 border-l border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 max-w-[190px]">
+                    <span className="text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true">
                       {activeNavItem.icon}
                     </span>
-                    <span>{activeNavItem.label}</span>
+                    <span className="truncate">{activeNavItem.label}</span>
                   </div>
                 );
               })()}
             </div>
 
-            {/* ปุ่มควบคุมด้านขวา และปุ่ม Hamburger Menu หลัก (จัดระยะแบบ Responsive พอดีทุกขนาดหน้าจอ) */}
+            {/* ปุ่มควบคุมด้านขวา และปุ่ม Hamburger Menu หลัก (บนมือถือรวมปุ่มรองเข้า Burger Menu เพื่อความสะอาดและปลอดภัย) */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {/* สถานะการเชื่อมต่อ Google Sheets */}
               <button
@@ -338,13 +339,13 @@ export function App() {
                 </span>
               </button>
 
-              {/* ปุ่มสลับโหมดสว่าง / โหมดมืด */}
+              {/* ปุ่มสลับโหมดสว่าง / โหมดมืด (ซ่อนบนมือถือเพราะอยู่ใน Burger Menu แล้ว ลดความแออัด) */}
               <button
                 type="button"
                 onClick={() => setDarkMode((prev) => !prev)}
                 title={darkMode ? 'สลับเป็นโหมดสว่าง (Light Mode)' : 'สลับเป็นโหมดมืด (Dark Mode)'}
                 aria-label={darkMode ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
-                className="min-h-[40px] min-w-[40px] p-2 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                className="hidden sm:inline-flex min-h-[40px] min-w-[40px] p-2 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
                 {darkMode ? (
                   <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
@@ -353,10 +354,10 @@ export function App() {
                 )}
               </button>
 
-              {/* ข้อมูลโปรไฟล์ผู้ใช้งานและปุ่มออกจากระบบ */}
-              <div className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-slate-200 dark:border-slate-800">
+              {/* ข้อมูลโปรไฟล์ผู้ใช้งานและปุ่มออกจากระบบ (ซ่อนบนมือถือ ย้ายเข้า Burger Menu เพื่อกันเผลอกดโดน) */}
+              <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-slate-200 dark:border-slate-800">
                 <div
-                  className="hidden sm:flex items-center gap-2 text-left"
+                  className="flex items-center gap-2 text-left"
                   title={`${currentUser.name} (${currentUser.roleLabelTh})`}
                 >
                   <div
@@ -395,10 +396,10 @@ export function App() {
                 aria-haspopup="dialog"
                 aria-label="เปิดแถบเมนูนำทางหลัก"
                 title="เปิดเมนูนำทาง (Navigation Menu)"
-                className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                className="min-h-[44px] sm:min-h-[40px] min-w-[44px] sm:min-w-[40px] px-3 py-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
                 <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">เมนูนำทาง</span>
+                <span>เมนู</span>
               </button>
             </div>
           </div>
@@ -713,8 +714,8 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* ส่วนท้ายเว็บไซต์ (ซ่อนขณะพิมพ์) */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 px-4 sm:px-6 lg:px-8 no-print">
+      {/* ส่วนท้ายเว็บไซต์ (ซ่อนขณะพิมพ์ เพิ่มพื้นที่ด้านล่างบนมือถือไม่ให้ชน Bottom Nav) */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 pb-24 md:pb-5 px-4 sm:px-6 lg:px-8 no-print">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2 text-center sm:text-left">
             <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
@@ -733,6 +734,55 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      {/* แถบเมนูลัดด้านล่างสำหรับมือถือ (Thumbs-first Bottom Navigation ตามแนวทาง Mobile UX) */}
+      <nav
+        aria-label="แถบเมนูลัดด้านล่างสำหรับมือถือ"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 no-print"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
+          {[
+            { id: 'dashboard' as NavigationTab, label: 'หน้าหลัก', icon: LayoutDashboard },
+            { id: 'service-request' as NavigationTab, label: 'แจ้งซ่อม', icon: Wrench },
+            { id: 'work-photos' as NavigationTab, label: 'คลังภาพ', icon: Camera },
+            { id: 'history' as NavigationTab, label: 'ประวัติ', icon: FolderKanban },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  if (item.id !== 'service-request') {
+                    setEditingServiceRequest(null);
+                  }
+                  handleNavigate(item.id);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
+                  active
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
+                <span className="leading-snug">{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="เปิดเมนูเพิ่มเติม"
+            className="flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"
+          >
+            <Menu className="w-5 h-5" aria-hidden="true" />
+            <span className="leading-snug">เพิ่มเติม</span>
+          </button>
+        </div>
+      </nav>
 
       {/* หน้าต่างยืนยันการออกจากระบบ */}
       <ConfirmDialog

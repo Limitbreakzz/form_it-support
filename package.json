@@ -8,7 +8,8 @@
     "dev:frontend": "vite --host 0.0.0.0 --port 3100",
     "dev:backend": "node server/index.mjs",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 3100"
+    "preview": "vite preview --host 0.0.0.0 --port 3100",
+    "test:ux": "playwright test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-thai": "^5.3.0",

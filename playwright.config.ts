@@ -2,25 +2,39 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  timeout: 30000,
   fullyParallel: false,
-  forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 1,
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: 'test-results/playwright-report', open: 'never' }],
-    ['json', { outputFile: 'test-results/playwright-audit/results.json' }],
-  ],
+  reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3100',
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
+    baseURL: 'http://127.0.0.1:4173',
+    trace: 'off',
   },
   webServer: {
-    command: 'node server/dev.mjs',
-    url: 'http://localhost:3100',
+    command: 'npx vite preview --host 127.0.0.1 --port 4173',
+    url: 'http://127.0.0.1:4173',
     reuseExistingServer: true,
-    timeout: 120000,
+    timeout: 30000,
   },
+  projects: [
+    {
+      name: 'mobile',
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+      },
+    },
+    {
+      name: 'tablet',
+      use: {
+        viewport: { width: 768, height: 1024 },
+      },
+    },
+    {
+      name: 'desktop',
+      use: {
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+  ],
 });
-
