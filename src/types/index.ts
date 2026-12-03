@@ -216,6 +216,7 @@ export interface ServiceRequestRecord {
   RequestedServices: string; // JSON array or comma-separated list
   OtherServiceText: string;
   ReceiverName?: string;
+  CustomerSignature?: string; // Base64 PNG Data URL ลายมือชื่อผู้ขอรับบริการ
   Status?: string; // Optional legacy field for backward compatibility
   CreatedAt: string;
   UpdatedAt: string;

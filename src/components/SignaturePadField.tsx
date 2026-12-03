@@ -23,6 +23,8 @@ interface SignaturePadFieldProps {
   attendanceStatus?: MemberAttendanceStatus;
   onAttendanceStatusChange?: (status: MemberAttendanceStatus) => void;
   readOnlyName?: boolean;
+  hideAttendanceStatus?: boolean;
+  hideMemberName?: boolean;
 }
 
 export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
@@ -35,6 +37,8 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
   attendanceStatus = 'present',
   onAttendanceStatusChange,
   readOnlyName = true,
+  hideAttendanceStatus = false,
+  hideMemberName = false,
 }) => {
   const [mode, setMode] = useState<'draw' | 'upload'>('draw');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -210,6 +214,7 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
         </div>
 
         {/* ปุ่มเลือกสถานะ มาปฏิบัติงาน / ลา / ขาด */}
+        {!hideAttendanceStatus && (
         <div
           className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs shadow-xs"
           role="group"
@@ -258,6 +263,7 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
             <span>ขาด</span>
           </button>
         </div>
+        )}
       </div>
 
       {/* สลับโหมดวาดหรืออัปโหลด (แสดงเฉพาะเมื่อสถานะเป็น "มา") */}
@@ -298,7 +304,8 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
         </div>
       )}
 
-      {/* ชื่อ-นามสกุล สมาชิกในกลุ่ม (ล็อคตามตารางเวรช่าง) */}
+      {/* ชื่อ-นามสกุล สมาชิกในกลุ่ม (ซ่อนได้เมื่อใช้เป็นกล่องเซ็นชื่อลูกค้าในใบรับงาน) */}
+      {!hideMemberName && (
       <div className="mb-3">
         <label
           htmlFor={memberInputId}
@@ -330,6 +337,7 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
           }`}
         />
       </div>
+      )}
 
       {/* พื้นที่ลงลายมือชื่อดิจิทัล หรือแสดงการแจ้งเตือนกรณีขาด/ลา */}
       {attendanceStatus === 'leave' ? (

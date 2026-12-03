@@ -855,17 +855,42 @@ const ServiceRequestPaperDocument: React.FC<{ record: ServiceRequestRecord }> = 
       {/* บรรทัดลงลายมือชื่อผู้ขอรับบริการ และ ลายมือชื่อผู้รับเรื่อง ท้ายกระดาษ */}
       <footer className="pt-2 mt-1 avoid-page-break">
         <div className="grid grid-cols-2 gap-8 px-2 text-xs">
-          <div className="flex items-baseline gap-2">
-            <span className="font-bold text-slate-900 shrink-0">ลายชื่อผู้ขอรับบริการ :</span>
-            <span className="flex-1 border-b border-slate-700 text-center pb-0.5 font-medium text-slate-800">
-              {record.FullName}
-            </span>
+          {/* ฝั่งซ้าย: ผู้ขอรับบริการ */}
+          <div className="flex flex-col items-center">
+            <div className="w-full flex items-end gap-2">
+              <span className="font-bold text-slate-900 shrink-0 pb-0.5">
+                ลงชื่อผู้ขอรับบริการ :
+              </span>
+              <div className="flex-1 border-b border-slate-700 min-h-[34px] flex items-end justify-center pb-0.5">
+                {record.CustomerSignature &&
+                record.CustomerSignature !== '-' &&
+                (record.CustomerSignature.startsWith('data:image/') ||
+                  record.CustomerSignature.startsWith('http://') ||
+                  record.CustomerSignature.startsWith('https://')) ? (
+                  <img
+                    src={record.CustomerSignature}
+                    alt={`ลายมือชื่อ ${record.FullName}`}
+                    className="max-h-[34px] max-w-[150px] object-contain"
+                  />
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-slate-800 pl-20">
+              ( {record.FullName || '................................................'} )
+            </div>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="font-bold text-slate-900 shrink-0">ลายชื่อผู้รับเรื่อง :</span>
-            <span className="flex-1 border-b border-slate-700 text-center pb-0.5 font-medium text-slate-800">
-              {record.ReceiverName || ''}
-            </span>
+
+          {/* ฝั่งขวา: ผู้รับเรื่อง */}
+          <div className="flex flex-col items-center">
+            <div className="w-full flex items-end gap-2">
+              <span className="font-bold text-slate-900 shrink-0 pb-0.5">
+                ลงชื่อผู้รับเรื่อง :
+              </span>
+              <div className="flex-1 border-b border-slate-700 min-h-[34px] flex items-end justify-center pb-0.5" />
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-slate-800 pl-16">
+              ( {record.ReceiverName && record.ReceiverName !== '-' ? record.ReceiverName : '................................................'} )
+            </div>
           </div>
         </div>
       </footer>

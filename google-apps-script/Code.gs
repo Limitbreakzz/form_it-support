@@ -45,7 +45,8 @@ var SHEET_CONFIG = {
       'OtherDeviceText',
       'ReceiverName',
       'CreatedAt',
-      'UpdatedAt'
+      'UpdatedAt',
+      'CustomerSignature'
     ],
     thaiHeaders: [
       'รหัสรายการ',
@@ -65,7 +66,8 @@ var SHEET_CONFIG = {
       'อุปกรณ์อื่น ๆ',
       'ช่างผู้รับเรื่อง',
       'เวลาบันทึกข้อมูล',
-      'เวลาอัปเดตล่าสุด'
+      'เวลาอัปเดตล่าสุด',
+      'ลายเซ็นผู้ขอรับบริการ'
     ]
   },
   GROUP_1: {

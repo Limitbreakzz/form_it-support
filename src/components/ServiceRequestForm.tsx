@@ -36,6 +36,7 @@ import {
   parseServicesList,
 } from '../utils/formatters';
 import { ConfirmDialog } from './ConfirmDialog';
+import { SignaturePadField } from './SignaturePadField';
 import {
   PaperDocumentPreviewModal,
   PaperPreviewPayload,
@@ -108,8 +109,9 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
   const [additionalDetailsText, setAdditionalDetailsText] = useState('');
   const [estimatedCost, setEstimatedCost] = useState<string>('');
 
-  // 4. การยืนยันก่อนให้บริการและการรับทราบ
+  // 4. การยืนยันก่อนให้บริการและการรับทราบ และลายมือชื่อผู้ขอรับบริการ
   const [acknowledgedItems, setAcknowledgedItems] = useState<boolean[]>([true, true, true]);
+  const [customerSignature, setCustomerSignature] = useState<string>('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [printRecord, setPrintRecord] = useState<ServiceRequestRecord | null>(null);
@@ -139,6 +141,11 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
       setPhoneNumber(editingRecord.PhoneNumber);
       setDepartment(editingRecord.Department || '');
       setReceiverName(editingRecord.ReceiverName || '');
+      setCustomerSignature(
+        editingRecord.CustomerSignature && editingRecord.CustomerSignature !== '-'
+          ? editingRecord.CustomerSignature
+          : ''
+      );
       setDeviceType((editingRecord.DeviceType as DeviceType) || '');
       if (editingRecord.OtherDeviceText) {
         setOtherDeviceText(editingRecord.OtherDeviceText);
@@ -185,6 +192,7 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
       } else {
         setOtherServiceText('');
         setAdditionalDetailsText('');
+        setCustomerSignature('');
       }
 
       setErrors({});
@@ -321,6 +329,7 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
       RequestedServices: JSON.stringify(finalServices),
       OtherServiceText: combinedOtherText,
       ReceiverName: receiverName.trim() || '-',
+      CustomerSignature: customerSignature || '-',
       CreatedAt: editingRecord ? editingRecord.CreatedAt : nowIso,
       UpdatedAt: nowIso,
     };
@@ -425,6 +434,7 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
         setSelectedServices([]);
         setOtherServiceText('');
         setAdditionalDetailsText('');
+        setCustomerSignature('');
       }
 
       if (shouldPrintImmediately) {
@@ -1022,6 +1032,18 @@ export const ServiceRequestForm: React.FC<ServiceRequestFormProps> = ({
                     </label>
                   );
                 })}
+              </div>
+
+              {/* ช่องลงลายมือชื่อผู้ขอรับบริการ */}
+              <div className="pt-4">
+                <SignaturePadField
+                  label="ลายมือชื่อผู้ขอรับบริการ (ถ้ามี • เซ็นบนหน้าจอหรือเซ็นบนใบกระดาษตอนพิมพ์ได้)"
+                  memberName={fullName}
+                  value={customerSignature}
+                  onChange={setCustomerSignature}
+                  hideAttendanceStatus
+                  hideMemberName
+                />
               </div>
             </FormSection>
 
