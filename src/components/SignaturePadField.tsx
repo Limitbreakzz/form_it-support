@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Eraser,
   PenTool,
@@ -9,6 +10,9 @@ import {
   CalendarOff,
   UserX,
   Lock,
+  Maximize2,
+  X,
+  Check,
 } from 'lucide-react';
 
 export type MemberAttendanceStatus = 'present' | 'leave' | 'absent';
@@ -42,11 +46,17 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
 }) => {
   const [mode, setMode] = useState<'draw' | 'upload'>('draw');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [isFullscreenPadOpen, setIsFullscreenPadOpen] = useState(false);
+  const isDrawingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
+  const lastEmittedValueRef = useRef<string>(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const memberInputId = useId();
   const errorId = useId();
 
+  // วาดภาพลายเซ็นลงบน Canvas เมื่อค่า value จากภายนอกเปลี่ยน หรือสลับกลับมาโหมดวาด
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -54,7 +64,13 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
     if (!ctx) return;
 
     if (!value) {
+      lastEmittedValueRef.current = '';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    // ข้ามการวาดซ้ำหาก value ล่าสุดเพิ่งถูกสร้างจาก canvas ตัวนี้เอง (ป้องกันภาพกระพริบ)
+    if (lastEmittedValueRef.current === value && mode === 'draw') {
       return;
     }
 
@@ -65,73 +81,188 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       };
       img.src = value;
+      lastEmittedValueRef.current = value;
     }
   }, [value, mode]);
 
-  const getCoordinates = (
-    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
+  // ล็อคทัชสกรีนแบบ Non-Passive บน Canvas เพื่อไม่ให้หน้าเว็บเลื่อนขยับหรือคลุมดำขณะเซ็นชื่อ
+  useEffect(() => {
+    const attachNonPassiveTouchLock = (canvas: HTMLCanvasElement | null) => {
+      if (!canvas) return () => {};
+      const blockTouch = (e: TouchEvent) => {
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      };
+      const blockSelect = (e: Event) => {
+        e.preventDefault();
+      };
+      canvas.addEventListener('touchstart', blockTouch, { passive: false });
+      canvas.addEventListener('touchmove', blockTouch, { passive: false });
+      canvas.addEventListener('selectstart', blockSelect);
+      return () => {
+        canvas.removeEventListener('touchstart', blockTouch);
+        canvas.removeEventListener('touchmove', blockTouch);
+        canvas.removeEventListener('selectstart', blockSelect);
+      };
+    };
+
+    const cleanupMain = attachNonPassiveTouchLock(canvasRef.current);
+    const cleanupModal = attachNonPassiveTouchLock(modalCanvasRef.current);
+    return () => {
+      cleanupMain();
+      cleanupModal();
+    };
+  }, [mode, attendanceStatus, isFullscreenPadOpen]);
+
+  // ล็อคการคลุมดำและเด้งหน้าจอทั้งหน้าชั่วคราวเฉพาะช่วงที่กำลังลากเส้นเซ็น
+  useEffect(() => {
+    if (!isDrawing) return;
+    const prevUserSelect = document.body.style.userSelect;
+    const prevWebkitSelect = (document.body.style as unknown as Record<string, string>).webkitUserSelect;
+    const prevOverscroll = document.documentElement.style.overscrollBehavior;
+
+    document.body.style.userSelect = 'none';
+    (document.body.style as unknown as Record<string, string>).webkitUserSelect = 'none';
+    document.documentElement.style.overscrollBehavior = 'none';
+
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      (document.body.style as unknown as Record<string, string>).webkitUserSelect = prevWebkitSelect || '';
+      document.documentElement.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [isDrawing]);
+
+  // ซิงก์ลายเซ็นเข้าสู่ Canvas แบบเต็มจอเมื่อเปิด Modal
+  useEffect(() => {
+    if (!isFullscreenPadOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const modalCanvas = modalCanvasRef.current;
+    if (modalCanvas) {
+      const ctx = modalCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+        if (value) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+            ctx.drawImage(img, 0, 0, modalCanvas.width, modalCanvas.height);
+          };
+          img.src = value;
+        }
+      }
+    }
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreenPadOpen(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isFullscreenPadOpen, value]);
+
+  const getPointerCoordinates = (
+    canvas: HTMLCanvasElement,
+    e: React.PointerEvent<HTMLCanvasElement>
   ) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-
-    if ('touches' in e) {
-      const touch = e.touches[0] || e.changedTouches[0];
-      return {
-        x: (touch.clientX - rect.left) * scaleX,
-        y: (touch.clientY - rect.top) * scaleY,
-      };
-    } else {
-      return {
-        x: (e.clientX - rect.left) * scaleX,
-        y: (e.clientY - rect.top) * scaleY,
-      };
-    }
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
   };
 
-  const startDrawing = (
-    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
+  const handlePointerDown = (
+    targetCanvas: HTMLCanvasElement | null,
+    e: React.PointerEvent<HTMLCanvasElement>
   ) => {
+    if (!targetCanvas) return;
+    // รับเฉพาะนิ้ว/ปากกาหลัก และปุ่มเมาส์ซ้าย
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    e.stopPropagation();
+
+    // ล้างการคลุมดำข้อความที่อาจค้างอยู่บนหน้าเว็บทันที
+    window.getSelection()?.removeAllRanges();
+
+    try {
+      targetCanvas.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer capture is unavailable
+    }
+    activePointerIdRef.current = e.pointerId;
+
+    const ctx = targetCanvas.getContext('2d');
     if (!ctx) return;
 
-    const { x, y } = getCoordinates(e);
+    const { x, y } = getPointerCoordinates(targetCanvas, e);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2.4;
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = targetCanvas.width >= 600 ? 4.4 : 2.6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // วาดจุดเริ่มต้นเผื่อกรณีแตะจุดสั้นๆ
+    ctx.beginPath();
+    ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.beginPath();
     ctx.moveTo(x, y);
+    isDrawingRef.current = true;
     setIsDrawing(true);
   };
 
-  const draw = (
-    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
+  const handlePointerMove = (
+    targetCanvas: HTMLCanvasElement | null,
+    e: React.PointerEvent<HTMLCanvasElement>
   ) => {
-    if (!isDrawing) return;
+    if (!isDrawingRef.current || !targetCanvas) return;
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
     e.preventDefault();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    e.stopPropagation();
+
+    const ctx = targetCanvas.getContext('2d');
     if (!ctx) return;
 
-    const { x, y } = getCoordinates(e);
+    const { x, y } = getPointerCoordinates(targetCanvas, e);
     ctx.lineTo(x, y);
     ctx.stroke();
   };
 
-  const finishDrawing = () => {
-    if (!isDrawing) return;
+  const handlePointerEnd = (
+    targetCanvas: HTMLCanvasElement | null,
+    e: React.PointerEvent<HTMLCanvasElement>,
+    syncImmediately: boolean
+  ) => {
+    if (!isDrawingRef.current || !targetCanvas) return;
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
+
+    try {
+      if (targetCanvas.hasPointerCapture(e.pointerId)) {
+        targetCanvas.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    activePointerIdRef.current = null;
+    isDrawingRef.current = false;
     setIsDrawing(false);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
-    onChange(dataUrl);
+
+    if (syncImmediately) {
+      const dataUrl = targetCanvas.toDataURL('image/png');
+      lastEmittedValueRef.current = dataUrl;
+      onChange(dataUrl);
+    }
   };
 
   const handleClear = () => {
@@ -145,7 +276,42 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+    lastEmittedValueRef.current = '';
     onChange('');
+  };
+
+  const handleClearModalCanvas = () => {
+    const modalCanvas = modalCanvasRef.current;
+    if (modalCanvas) {
+      const ctx = modalCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+      }
+    }
+  };
+
+  const handleConfirmModalSignature = () => {
+    const modalCanvas = modalCanvasRef.current;
+    if (!modalCanvas) {
+      setIsFullscreenPadOpen(false);
+      return;
+    }
+    // ตรวจสอบว่ามีหมึกวาดบนหน้าจอหรือไม่ หากว่างให้ล้างค่าลายเซ็น
+    const ctx = modalCanvas.getContext('2d');
+    let hasInk = false;
+    if (ctx) {
+      const pixels = ctx.getImageData(0, 0, modalCanvas.width, modalCanvas.height).data;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] !== 0) {
+          hasInk = true;
+          break;
+        }
+      }
+    }
+    const dataUrl = hasInk ? modalCanvas.toDataURL('image/png') : '';
+    lastEmittedValueRef.current = '';
+    onChange(dataUrl);
+    setIsFullscreenPadOpen(false);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -365,8 +531,16 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
           </p>
         </div>
       ) : mode === 'draw' ? (
-        <div className="relative">
-          <div className="relative rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white overflow-hidden">
+        <div className="relative select-none">
+          <div
+            className="relative rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white overflow-hidden select-none overscroll-none"
+            style={{
+              touchAction: 'none',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              WebkitTouchCallout: 'none',
+            }}
+          >
             {!value && !isDrawing && (
               <div
                 className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 px-4 text-center select-none"
@@ -377,31 +551,138 @@ export const SignaturePadField: React.FC<SignaturePadFieldProps> = ({
             )}
             <canvas
               ref={canvasRef}
-              width={320}
-              height={115}
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={finishDrawing}
-              onMouseLeave={finishDrawing}
-              onTouchStart={startDrawing}
-              onTouchMove={draw}
-              onTouchEnd={finishDrawing}
-              onTouchCancel={finishDrawing}
+              width={640}
+              height={240}
+              onPointerDown={(e) => handlePointerDown(canvasRef.current, e)}
+              onPointerMove={(e) => handlePointerMove(canvasRef.current, e)}
+              onPointerUp={(e) => handlePointerEnd(canvasRef.current, e, true)}
+              onPointerCancel={(e) => handlePointerEnd(canvasRef.current, e, true)}
+              onContextMenu={(e) => e.preventDefault()}
               aria-label={`พื้นที่วาดลายมือชื่อสำหรับ ${memberName || label}`}
-              className="relative z-10 w-full h-[115px] cursor-crosshair touch-none"
+              style={{
+                touchAction: 'none',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+              }}
+              className="relative z-10 block w-full h-[125px] cursor-crosshair touch-none select-none"
             />
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 select-none">
             <span>พื้นหลังขาวมาตรฐานสำหรับการพิมพ์เอกสาร A4</span>
-            <button
-              type="button"
-              onClick={handleClear}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-            >
-              <Eraser className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>ล้างลายเซ็น</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsFullscreenPadOpen(true)}
+                className="min-h-[34px] px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              >
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>ขยายจอเซ็น</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="min-h-[34px] px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              >
+                <Eraser className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>ล้างลายเซ็น</span>
+              </button>
+            </div>
           </div>
+
+          {/* หน้าต่างขยายเซ็นเต็มจอ (ล็อคหน้าจอ 100% เซ็นง่ายบนมือถือและแท็บเล็ต) */}
+          {isFullscreenPadOpen &&
+            createPortal(
+              <div
+                className="fixed inset-0 z-[200] w-screen h-[100dvh] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none touch-none select-none"
+                role="dialog"
+                aria-modal="true"
+                aria-label="หน้าต่างเซ็นชื่อแบบขยายเต็มจอ"
+              >
+                <div
+                  className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col select-none"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                        ลงลายมือชื่อ{memberName ? ` — ${memberName}` : ''}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        หน้าจอล็อคการเลื่อนไว้ให้แล้ว เซ็นได้อย่างอิสระในกรอบสีขาวด้านล่าง
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreenPadOpen(false)}
+                      aria-label="ปิดหน้าต่างเซ็นชื่อ"
+                      className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+                    >
+                      <X className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-950/60">
+                    <div
+                      className="relative rounded-2xl border-2 border-dashed border-blue-400 dark:border-blue-600 bg-white overflow-hidden select-none overscroll-none shadow-inner"
+                      style={{
+                        touchAction: 'none',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                        WebkitTouchCallout: 'none',
+                      }}
+                    >
+                      <canvas
+                        ref={modalCanvasRef}
+                        width={640}
+                        height={240}
+                        onPointerDown={(e) => handlePointerDown(modalCanvasRef.current, e)}
+                        onPointerMove={(e) => handlePointerMove(modalCanvasRef.current, e)}
+                        onPointerUp={(e) => handlePointerEnd(modalCanvasRef.current, e, false)}
+                        onPointerCancel={(e) => handlePointerEnd(modalCanvasRef.current, e, false)}
+                        onContextMenu={(e) => e.preventDefault()}
+                        style={{
+                          touchAction: 'none',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          WebkitTouchCallout: 'none',
+                        }}
+                        className="block w-full h-[210px] sm:h-[260px] cursor-crosshair touch-none select-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleClearModalCanvas}
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 dark:hover:text-red-400 inline-flex items-center gap-1.5 transition"
+                    >
+                      <Eraser className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>ล้างเซ็นใหม่</span>
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsFullscreenPadOpen(false)}
+                        className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmModalSignature}
+                        className="min-h-[40px] px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+                      >
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>ใช้ลายเซ็นนี้</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
       ) : (
         <div className="space-y-2">
